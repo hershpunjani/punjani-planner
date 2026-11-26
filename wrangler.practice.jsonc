@@ -7,13 +7,7 @@
   "compatibility_date": "2026-11-20",
   "compatibility_flags": ["nodejs_compat"],
 
-  // The phone app (plain HTML/CSS/JS, no build step).
-  "assets": {
-    "directory": "public",
-    "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/cal/*", "/google/*", "/manifest.webmanifest"]
-  },
+  // The phone app (public/) is packed into the Worker by `npm run build` (scripts/build-static.mjs).
 
   // Practice mode: no Workers AI (needs a Cloudflare login); a simple built-in parser stands in.
 
@@ -22,7 +16,7 @@
     {
       "binding": "DB",
       "database_name": "punjani-planner",
-      "database_id": "REPLACE_WITH_YOUR_D1_ID",
+      "database_id": "0715fcfe-790d-45b9-9913-7182eee852a6",
       "migrations_dir": "migrations"
     }
   ],

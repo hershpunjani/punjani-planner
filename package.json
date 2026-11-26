@@ -12,7 +12,11 @@
     "make-users": "node scripts/make-users.mjs",
     "vapid": "node scripts/make-vapid.mjs",
     "db:practice": "wrangler d1 migrations apply punjani-planner --local -c wrangler.practice.jsonc",
-    "test:e2e": "bash tests/e2e/run.sh"
+    "test:e2e": "bash tests/e2e/run.sh",
+    "build": "node scripts/build-static.mjs",
+    "predeploy": "npm run build",
+    "predev": "npm run build",
+    "pretest:e2e": "npm run build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.13.0",

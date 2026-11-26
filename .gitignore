@@ -4,3 +4,4 @@ node_modules/
 test-results/
 shots/
 scripts/users.sql
+src/static-files.js

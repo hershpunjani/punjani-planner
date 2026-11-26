@@ -7,6 +7,9 @@ You need a Mac with Terminal, and a free Cloudflare account (you already have on
 
 ## 1. Put the app online (about 15 minutes)
 
+> Already done: the app is live at https://punjani-planner.hershpunjani.workers.dev.
+> These steps are kept for setting it up again from scratch.
+
 1. Open **Terminal** (press Cmd + Space, type `Terminal`, press Enter).
 2. Go to the project folder and install it:
    ```

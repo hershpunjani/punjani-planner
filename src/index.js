@@ -9,6 +9,7 @@ import * as google from './google.js';
 import { sendReminders } from './reminders.js';
 import { getUsers } from './db.js';
 import { logError } from './log.js';
+import { serveStatic } from './static.js';
 
 const app = new Hono();
 const SETTING_KEYS = ['lang', 'paper', 'ink', 'dad', 'hersh', 'size', 'autoRead'];
@@ -325,6 +326,9 @@ app.post('/api/google/disconnect', async (c) => {
   await c.env.DB.prepare('DELETE FROM google_map WHERE user_id = ?').bind(me.id).run();
   return c.json({ ok: true });
 });
+
+// ---------- the phone app's own files ----------
+app.get('*', (c) => serveStatic(c.req.raw));
 
 export default {
   fetch: app.fetch,

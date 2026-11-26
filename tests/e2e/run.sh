@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 PORT="${PP_PORT:-8788}"
 rm -rf .wrangler/state
+node scripts/build-static.mjs >/dev/null
 npx wrangler d1 migrations apply punjani-planner --local -c wrangler.practice.jsonc >/dev/null
 node scripts/make-users.mjs "http://localhost:$PORT" >/dev/null
 npx wrangler d1 execute punjani-planner --local -c wrangler.practice.jsonc --file scripts/users.sql >/dev/null

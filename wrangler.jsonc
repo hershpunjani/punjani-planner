@@ -3,16 +3,13 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "punjani-planner",
   "main": "src/index.js",
+  "account_id": "867e52d5385e0dce66248c3a3575d030",
+  "workers_dev": true,
+  "preview_urls": false,
   "compatibility_date": "2026-11-20",
   "compatibility_flags": ["nodejs_compat"],
 
-  // The phone app (plain HTML/CSS/JS, no build step).
-  "assets": {
-    "directory": "public",
-    "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/cal/*", "/google/*", "/manifest.webmanifest"]
-  },
+  // The phone app (public/) is packed into the Worker by `npm run build` (scripts/build-static.mjs).
 
   // Free Workers AI: Whisper for speech, an open model for understanding.
   "ai": { "binding": "AI" },
@@ -22,7 +19,7 @@
     {
       "binding": "DB",
       "database_name": "punjani-planner",
-      "database_id": "REPLACE_WITH_YOUR_D1_ID",
+      "database_id": "0715fcfe-790d-45b9-9913-7182eee852a6",
       "migrations_dir": "migrations"
     }
   ],
@@ -49,7 +46,7 @@
     "PARSE_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "WHISPER_MODEL": "@cf/openai/whisper-large-v3-turbo",
     // Paste the public key printed by `npm run vapid`.
-    "VAPID_PUBLIC_KEY": "",
+    "VAPID_PUBLIC_KEY": "BOOf6U1ajPIZjgUJoYqQ_DT6WeNXshX3YiQTBmIlSAnRvh0J8WrCm1xwjAzT4R-i2ajBhgiz18zQoblcg7CX7B0",
     "PUSH_CONTACT": "mailto:punjani-planner@example.com",
     // Optional Google Calendar sync (see SETUP.md). Leave blank to skip.
     "GOOGLE_CLIENT_ID": ""
