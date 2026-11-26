@@ -1,0 +1,30 @@
+{
+  "name": "punjani-planner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev -c wrangler.practice.jsonc",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "db:local": "wrangler d1 migrations apply punjani-planner --local",
+    "db:remote": "wrangler d1 migrations apply punjani-planner --remote",
+    "make-users": "node scripts/make-users.mjs",
+    "vapid": "node scripts/make-vapid.mjs",
+    "db:practice": "wrangler d1 migrations apply punjani-planner --local -c wrangler.practice.jsonc",
+    "test:e2e": "bash tests/e2e/run.sh"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.13.0",
+    "@pushforge/builder": "^2.0.5",
+    "hono": "^4.13.21",
+    "ical-generator": "^11.1.4"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261123.1",
+    "axe-core": "^4.14.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1",
+    "wrangler": "^4.167.0"
+  }
+}

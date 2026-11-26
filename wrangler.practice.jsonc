@@ -1,0 +1,61 @@
+{
+  // PRACTICE copy of wrangler.jsonc for trying the app on a computer with no accounts (npm run dev).
+  // Keep it in step with wrangler.jsonc.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "punjani-planner",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // The phone app (plain HTML/CSS/JS, no build step).
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/cal/*", "/google/*", "/manifest.webmanifest"]
+  },
+
+  // Practice mode: no Workers AI (needs a Cloudflare login); a simple built-in parser stands in.
+
+  // Free D1 database. Run `npx wrangler d1 create punjani-planner` once and paste the id here.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "punjani-planner",
+      "database_id": "REPLACE_WITH_YOUR_D1_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+
+  // Logs and traces in the Cloudflare dashboard (Cloudflare best practice for production).
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 }
+  },
+
+  // At most 15 voice/typed plans a minute per person, so a stuck retry can't use up the free AI allowance.
+  "ratelimits": [{ "name": "AI_LIMIT", "namespace_id": "1701", "simple": { "limit": 15, "period": 60 } }],
+
+  // No placement setting needed: you're both in the UK and the database is created in Western Europe
+  // (see SETUP.md), so the nearest Cloudflare location is already close to both.
+
+  "vars": {
+    "TIMEZONE": "Europe/London",
+    "MOCK_AI": "1",
+    // Free model on Workers AI that turns words into a plan.
+    "PARSE_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "WHISPER_MODEL": "@cf/openai/whisper-large-v3-turbo",
+    // Paste the public key printed by `npm run vapid`.
+    "VAPID_PUBLIC_KEY": "",
+    "PUSH_CONTACT": "mailto:punjani-planner@example.com",
+    // Optional Google Calendar sync (see SETUP.md). Leave blank to skip.
+    "GOOGLE_CLIENT_ID": ""
+  }
+  // Secrets (set with `npx wrangler secret put NAME`, never in this file):
+  //   VAPID_PRIVATE_JWK    - from `npm run vapid`
+  //   GOOGLE_CLIENT_SECRET - only if using Google sync
+  //   STATE_SECRET         - any long random text, used to sign the Google sign-in
+  //   ANTHROPIC_API_KEY    - optional; if set, Claude Haiku understands speech instead of the free model
+}
