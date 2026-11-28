@@ -1,37 +1,66 @@
-// Records the microphone and turns it into a small 16 kHz mono WAV file,
-// which every speech service understands (phones record in different formats).
+// Records the microphone as raw sound (not a compressed file), then makes a small
+// 16 kHz mono WAV, which every speech service understands. Collecting raw sound works
+// the same on every phone; unpacking compressed recordings failed on some Androids.
 
+const Ctx = window.AudioContext || window.webkitAudioContext;
+let ctx = null;
+let workletReady = false;
 let stream = null;
-let recorder = null;
-let chunks = [];
-let meterCtx = null;
+let source = null;
+let capture = null;
+let silent = null;
 let analyser = null;
 let meterData = null;
+let pcm = [];
+let backup = null; // a normal recording too, only used if raw capture gives nothing
+let backupChunks = [];
 
 export function canRecord() {
-  return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && Ctx);
 }
 
-function pickType() {
-  const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
-  return types.find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+/** Must run straight from the tap (phones only allow sound to start from a tap). */
+function primeAudio() {
+  if (!ctx) ctx = new Ctx();
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
 }
 
 export async function startRecording() {
-  stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
-  const mimeType = pickType();
-  recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-  chunks = [];
-  recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-  recorder.start(250);
+  primeAudio();
+  stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+  });
+  await ctx.resume().catch(() => {});
+  pcm = [];
+  source = ctx.createMediaStreamSource(stream);
+  analyser = ctx.createAnalyser();
+  analyser.fftSize = 512;
+  meterData = new Uint8Array(analyser.fftSize);
+  source.connect(analyser);
+  silent = ctx.createGain();
+  silent.gain.value = 0; // keeps the sound flowing without playing it out loud
+  silent.connect(ctx.destination);
+
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    meterCtx = new Ctx();
-    analyser = meterCtx.createAnalyser();
-    analyser.fftSize = 512;
-    meterData = new Uint8Array(analyser.fftSize);
-    meterCtx.createMediaStreamSource(stream).connect(analyser);
-  } catch { analyser = null; }
+    if (!ctx.audioWorklet) throw new Error('no worklet');
+    if (!workletReady) { await ctx.audioWorklet.addModule('/js/recorder-worklet.js'); workletReady = true; }
+    capture = new AudioWorkletNode(ctx, 'pcm-capture');
+    capture.port.onmessage = (e) => pcm.push(e.data);
+  } catch {
+    capture = ctx.createScriptProcessor(4096, 1, 1);
+    capture.onaudioprocess = (e) => pcm.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  }
+  source.connect(capture);
+  capture.connect(silent);
+
+  backupChunks = [];
+  try {
+    backup = window.MediaRecorder ? new MediaRecorder(stream) : null;
+    if (backup) {
+      backup.ondataavailable = (e) => { if (e.data && e.data.size) backupChunks.push(e.data); };
+      backup.start();
+    }
+  } catch { backup = null; }
 }
 
 /** How loud the microphone is right now, from 0 (silent) to about 1. */
@@ -43,54 +72,58 @@ export function micLevel() {
   return Math.sqrt(sum / meterData.length);
 }
 
-function release() {
+function disconnect() {
+  try { if (capture && capture.port) capture.port.onmessage = null; } catch { /* ignore */ }
+  for (const n of [source, capture, analyser, silent]) { try { if (n) n.disconnect(); } catch { /* ignore */ } }
   if (stream) stream.getTracks().forEach((t) => t.stop());
-  stream = null;
-  if (meterCtx) meterCtx.close().catch(() => {});
-  meterCtx = null;
-  analyser = null;
+  source = capture = analyser = silent = stream = null;
 }
 
 export function cancelRecording() {
-  try { if (recorder && recorder.state !== 'inactive') recorder.stop(); } catch { /* already stopped */ }
-  recorder = null;
-  chunks = [];
-  release();
+  try { if (backup && backup.state !== 'inactive') backup.stop(); } catch { /* ignore */ }
+  backup = null;
+  backupChunks = [];
+  pcm = [];
+  disconnect();
 }
 
-/** Stop and return a WAV Blob (16 kHz, mono). */
+/** Stop and return the recording: a WAV Blob, or the phone's own recording as a backup. */
 export async function stopRecording() {
-  const rec = recorder;
-  if (!rec) throw new Error('Not recording');
-  const done = new Promise((resolve) => { rec.onstop = resolve; });
-  if (rec.state !== 'inactive') rec.stop();
-  await done;
-  release();
-  const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-  recorder = null;
-  chunks = [];
-  return toWav(blob);
+  const rate = ctx ? ctx.sampleRate : 48000;
+  let backupBlob = null;
+  if (backup && backup.state !== 'inactive') {
+    const done = new Promise((resolve) => { backup.onstop = resolve; });
+    backup.stop();
+    await Promise.race([done, new Promise((r) => setTimeout(r, 1500))]);
+    if (backupChunks.length) backupBlob = new Blob(backupChunks, { type: backup.mimeType || 'audio/webm' });
+  }
+  backup = null;
+  disconnect();
+  const total = pcm.reduce((n, c) => n + c.length, 0);
+  const chunks = pcm;
+  pcm = [];
+  if (total > rate * 0.3) {
+    const all = new Float32Array(total);
+    let o = 0;
+    for (const c of chunks) { all.set(c, o); o += c.length; }
+    return encodeWav(downsample(all, rate, 16000), 16000);
+  }
+  if (backupBlob) return backupBlob;
+  throw new Error('No sound was recorded. Hold the button while you talk.');
 }
 
-async function toWav(blob) {
-  const raw = await blob.arrayBuffer();
-  const Ctx = window.AudioContext || window.webkitAudioContext;
-  const ctx = new Ctx();
-  let decoded;
-  try {
-    decoded = await ctx.decodeAudioData(raw.slice(0));
-  } finally {
-    ctx.close();
+function downsample(samples, fromRate, toRate) {
+  if (fromRate === toRate) return samples;
+  const ratio = fromRate / toRate;
+  const out = new Float32Array(Math.floor(samples.length / ratio));
+  for (let i = 0; i < out.length; i++) {
+    const start = Math.floor(i * ratio);
+    const end = Math.min(samples.length, Math.floor((i + 1) * ratio));
+    let sum = 0;
+    for (let j = start; j < end; j++) sum += samples[j];
+    out[i] = sum / Math.max(1, end - start);
   }
-  const rate = 16000;
-  const length = Math.max(1, Math.ceil(decoded.duration * rate));
-  const offline = new OfflineAudioContext(1, length, rate);
-  const src = offline.createBufferSource();
-  src.buffer = decoded;
-  src.connect(offline.destination);
-  src.start();
-  const rendered = await offline.startRendering();
-  return encodeWav(rendered.getChannelData(0), rate);
+  return out;
 }
 
 function encodeWav(samples, rate) {
@@ -103,8 +136,8 @@ function encodeWav(samples, rate) {
   write(36, 'data'); v.setUint32(40, samples.length * 2, true);
   let o = 44;
   for (let i = 0; i < samples.length; i++, o += 2) {
-    const s = Math.max(-1, Math.min(1, samples[i]));
-    v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    const x = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true);
   }
   return new Blob([buffer], { type: 'audio/wav' });
 }

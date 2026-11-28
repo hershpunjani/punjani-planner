@@ -114,6 +114,18 @@ def run():
                 # Voice: hold the button, see the meter, let go, check, save.
                 page.goto(f"{BASE}/#/")
                 page.wait_for_selector("[data-talk]")
+                # Measure what the app uploads, from inside the page.
+                page.evaluate("""() => {
+                  const real = window.fetch;
+                  window.fetch = async (url, init) => {
+                    if (String(url).endsWith('/api/voice') && init && init.body instanceof Blob) {
+                      const b = init.body;
+                      const head = new TextDecoder().decode(await b.slice(0, 4).arrayBuffer());
+                      window.__voice = { type: b.type, size: b.size, head, done: true };
+                    }
+                    return real(url, init);
+                  };
+                }""")
                 box = page.locator("[data-talk]").bounding_box()
                 page.mouse.move(box["x"] + 60, box["y"] + 30)
                 page.mouse.down()
@@ -121,6 +133,10 @@ def run():
                 page.wait_for_timeout(1300)
                 page.screenshot(path=str(SHOTS / "voice-listening.png"))
                 page.mouse.up()
+                page.wait_for_function("window.__voice && window.__voice.done", timeout=20000)
+                v = page.evaluate("window.__voice")
+                check(v["type"].startswith("audio/wav") and v["head"] == "RIFF" and v["size"] > 16000,
+                      f"recording should arrive as a real WAV file (got {v})")
                 page.wait_for_selector(".slip", timeout=20000)
                 check(page.locator("[data-act='speak']").count() == 1, "read-aloud button missing on confirm")
                 page.screenshot(path=str(SHOTS / "voice-confirm.png"))
