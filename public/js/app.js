@@ -258,9 +258,32 @@ function screenWelcome() {
   return `<div class="welcome">
     <div class="num">23</div>
     <h1 class="display" style="font-size:2rem;margin:1rem 0 0.5rem">પંજાણી પ્લાનર<br><span class="muted" style="font-size:1.2rem">Punjani Planner</span></h1>
-    <p style="font-size:1.15rem">તમારી ખાસ લિંક ખોલો.<br>Open your personal setup link to start. Hersh sends it to you.</p>
+    <p style="font-size:1.15rem">તમારી ખાસ લિંક અહીં પેસ્ટ કરો.<br>Paste your personal setup link here. You only need to do this once on each phone.</p>
+    <form id="join-form" class="stack" style="margin-top:1.25rem">
+      <label for="join-link" class="muted">Setup link / લિંક</label>
+      <input id="join-link" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://punjani-planner…/#join=…"
+        style="min-height:3.5rem;border:2px solid var(--line);border-radius:14px;background:var(--card);padding:0 0.9rem;font-size:1rem">
+      <button class="btn btn-big btn-primary btn-block" type="submit">Start / શરૂ કરો</button>
+      <p class="error" id="join-error" role="alert"></p>
+    </form>
   </div>`;
 }
+
+/** Accepts a whole setup link, or just the secret part of it. */
+function tokenFromText(text) {
+  const t = String(text || '').trim();
+  const m = t.match(/(?:#join=|[?&]k=)([A-Za-z0-9_-]{16,80})/) || t.match(/^([A-Za-z0-9_-]{16,80})$/);
+  return m ? m[1] : null;
+}
+
+document.addEventListener('submit', (e) => {
+  if (e.target.id !== 'join-form') return;
+  e.preventDefault();
+  const token = tokenFromText(document.getElementById('join-link').value);
+  if (!token) { document.getElementById('join-error').textContent = 'That doesn’t look like a setup link. / આ લિંક બરાબર નથી.'; return; }
+  try { localStorage.setItem('pp_token', token); } catch { /* ignore */ }
+  location.replace(`/?k=${token}#/`);
+});
 
 function screenHome() {
   const t = today();
@@ -1154,8 +1177,7 @@ function readToken() {
   else if (url.searchParams.get('k')) token = url.searchParams.get('k');
   if (token && /^[A-Za-z0-9_-]{16,80}$/.test(token)) {
     try { localStorage.setItem('pp_token', token); } catch { /* ignore */ }
-    const keep = /iphone|ipad|ipod/i.test(navigator.userAgent) ? `/?k=${token}` : '/';
-    history.replaceState(null, '', `${keep}#/`);
+    history.replaceState(null, '', `/?k=${token}#/`);
     return token;
   }
   try { return localStorage.getItem('pp_token'); } catch { return null; }

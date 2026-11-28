@@ -25,6 +25,13 @@ export function serveStatic(request) {
     'cache-control': ALWAYS_FRESH.has(path) ? 'no-cache' : 'public, max-age=3600',
     'x-content-type-options': 'nosniff'
   };
+  const k = url.searchParams.get('k');
+  if (path === '/index.html' && k && /^[A-Za-z0-9_-]{16,80}$/.test(k)) {
+    // So "Add to Home Screen" saves an icon that opens as this person, even on iPhones.
+    const html = file.text.replace('href="/manifest.webmanifest"', `href="/manifest.webmanifest?k=${k}"`);
+    const { etag, ...fresh } = headers;
+    return new Response(request.method === 'HEAD' ? null : html, { headers: { ...fresh, 'cache-control': 'no-store' } });
+  }
   if (request.headers.get('if-none-match') === file.etag) return new Response(null, { status: 304, headers });
   return new Response(request.method === 'HEAD' ? null : bodyOf(file), { headers });
 }

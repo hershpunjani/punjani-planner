@@ -209,6 +209,20 @@ def run():
         axe_scan(page, "hersh home")
         ctx.close()
 
+        print("== Home Screen app that lost its key: paste the link")
+        ctx = browser.new_context(viewport=PHONES["iphone"], has_touch=True)
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errors.append(f"welcome: {e}"))
+        page.goto(f"{BASE}/")
+        page.wait_for_selector("#join-link")
+        page.fill("#join-link", f"https://example.invalid/#join={TOKENS['dad']}")
+        page.click("#join-form button")
+        page.wait_for_selector(".bigdate")
+        check("k=" in page.url, "pasted link should keep the key in the address")
+        html = urllib.request.urlopen(f"{BASE}/?k={TOKENS['dad']}").read().decode()
+        check(f"manifest.webmanifest?k={TOKENS['dad']}" in html, "page should carry the key into the Home Screen manifest")
+        ctx.close()
+
         # Calendar feed
         feed_url = api(TOKENS["hersh"], "/api/me")["me"]["feedUrl"]
         ics = urllib.request.urlopen(feed_url).read().decode()
