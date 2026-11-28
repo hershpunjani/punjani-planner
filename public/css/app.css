@@ -222,6 +222,12 @@ a { color: inherit; }
   border: none; background: var(--soft); border-radius: 10px; min-height: 2.75rem; padding: 0 0.6rem; font-size: 1rem;
 }
 .line-row select { border: none; background: var(--soft); border-radius: 10px; min-height: 2.75rem; padding: 0 0.6rem; font-size: 1rem; max-width: 12rem; }
+.when-row { padding: 0.7rem 0; }
+.when-row .name { font-size: 1.1rem; font-weight: 600; display: block; }
+.pickers { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 0.5rem; margin-top: 0.45rem; }
+.pickers.one { grid-template-columns: minmax(0, 1fr); }
+.pickers input { width: 100%; min-width: 0; box-sizing: border-box; border: none; background: var(--soft); border-radius: 10px; min-height: 3rem; padding: 0 0.6rem; font-size: 1.05rem; }
+.line-row select { min-width: 0; }
 .whose { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
 .whose button { min-height: 3.75rem; border-radius: 16px; border: 2px solid var(--line); background: var(--card); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 1.1rem; font-weight: 600; line-height: 1.15; }
 .whose button .pair > .sub { font-size: 0.8rem; }

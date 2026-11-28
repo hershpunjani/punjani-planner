@@ -1,6 +1,6 @@
 // Service worker: lets the app open without internet (showing the last plans it saw)
 // and shows notifications when a plan is added or a reminder is due.
-const CACHE = 'pp-v5';
+const CACHE = 'pp-v6';
 const SHELL = [
   '/', '/index.html', '/css/app.css', '/js/app.js', '/js/icons.js', '/js/voice.js', '/js/recorder-worklet.js',
   '/js/shared/dates.js', '/js/shared/recur.js', '/js/shared/format.js',

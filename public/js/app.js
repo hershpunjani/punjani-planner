@@ -474,15 +474,19 @@ function screenEdit() {
           <span class="name" id="lab-allday">${L('આખો દિવસ', 'All day')}</span>
           <button type="button" class="switch" role="switch" aria-checked="${f.all_day}" aria-labelledby="lab-allday" data-act="toggle-allday"></button>
         </div>
-        <div class="line-row">
+        <div class="when-row">
           <span class="name">${L('શરૂ', 'Starts')}</span>
-          <input type="date" id="f-sd" value="${sd}" aria-label="${esc(T('શરૂ તારીખ', 'Start date'))}">
-          <input type="time" id="f-st" value="${st}" ${f.all_day ? 'hidden' : ''} aria-label="${esc(T('શરૂ સમય', 'Start time'))}">
+          <div class="pickers ${f.all_day ? 'one' : ''}">
+            <input type="date" id="f-sd" value="${sd}" aria-label="${esc(T('શરૂ તારીખ', 'Start date'))}">
+            <input type="time" id="f-st" value="${st}" ${f.all_day ? 'hidden' : ''} aria-label="${esc(T('શરૂ સમય', 'Start time'))}">
+          </div>
         </div>
-        <div class="line-row">
+        <div class="when-row">
           <span class="name">${L('પૂરું', 'Ends')}</span>
-          <input type="date" id="f-ed" value="${ed}" aria-label="${esc(T('પૂરી તારીખ', 'End date'))}">
-          <input type="time" id="f-et" value="${et}" ${f.all_day ? 'hidden' : ''} aria-label="${esc(T('પૂરો સમય', 'End time'))}">
+          <div class="pickers ${f.all_day ? 'one' : ''}">
+            <input type="date" id="f-ed" value="${ed}" aria-label="${esc(T('પૂરી તારીખ', 'End date'))}">
+            <input type="time" id="f-et" value="${et}" ${f.all_day ? 'hidden' : ''} aria-label="${esc(T('પૂરો સમય', 'End time'))}">
+          </div>
         </div>
       </div>
       <div class="group">

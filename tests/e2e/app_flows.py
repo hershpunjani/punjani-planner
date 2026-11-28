@@ -100,13 +100,20 @@ def run():
             if phone == "android-a40":
                 axe_scan(page, "home")
 
-            for name, url, sel in [("week", "#/week/2026-11-23", ".week-list"), ("day", "#/day/2026-11-28", ".timeline"),
+            for name, url, sel in [("edit", "#/new?date=2026-11-30&time=15:00", "#edit-form"), ("week", "#/week/2026-11-23", ".week-list"), ("day", "#/day/2026-11-28", ".timeline"),
                                    ("month", "#/month/2026-11", ".month"), ("list", "#/list", ".screen"), ("settings", "#/settings", ".swatches")]:
                 page.goto(f"{BASE}/{url}")
                 page.wait_for_selector(sel)
                 page.wait_for_timeout(250)
                 page.screenshot(path=str(SHOTS / f"{phone}-{name}.png"))
                 no_sideways_scroll(page, f"{phone} {name}")
+                if name == "edit":
+                    overlap = page.evaluate("""() => {
+                      const label = document.querySelector('.when-row .name').getBoundingClientRect();
+                      const box = document.querySelector('#f-sd').getBoundingClientRect();
+                      return label.bottom > box.top + 1;
+                    }""")
+                    check(not overlap, f"{phone}: date boxes cover the Starts label")
                 if phone == "android-a40":
                     axe_scan(page, name)
 
