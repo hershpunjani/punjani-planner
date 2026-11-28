@@ -786,7 +786,8 @@ function screenSettings(params) {
       <button type="button" class="switch" role="switch" aria-checked="${autoRead}" aria-labelledby="lab-read" data-act="toggle-read"></button></div>`)}
     ${group('સૂચનાઓ', 'Notifications', notifyState === 'granted'
       ? `<div class="set-row"><span>${L('ચાલુ છે', 'They’re on')}</span><button class="btn btn-sm btn-quiet" data-act="notify-test">${esc(T('ચકાસો', 'Send a test'))}</button></div>`
-      : notifyState === 'denied' ? `<p>${L('ફોનના સેટિંગ્સમાં આ ઍપ માટે સૂચનાઓ ચાલુ કરો.', 'Notifications are blocked. Turn them on for this app in the phone’s settings.')}</p>`
+      : notifyState === 'denied' || S.notifyHelp ? `<p style="margin-top:0">${L('ફોને સૂચનાઓ બંધ રાખી છે.', 'The phone didn’t let the app ask.')}</p><p>${L(notifyHelp()[0], notifyHelp()[1])}</p>
+          <button class="btn btn-me btn-block" data-act="notify-on">${icons.bell(20)} ${esc(T('ફરી પ્રયત્ન કરો', 'Try again'))}</button>`
         : notifyState === 'unsupported' ? `<p>${L('પહેલા ઍપને હોમ સ્ક્રીન પર ઉમેરો.', 'Add the app to your Home Screen first, then turn these on.')}</p>`
           : `<button class="btn btn-me btn-block" data-act="notify-on">${icons.bell(20)} ${esc(T('સૂચનાઓ ચાલુ કરો', 'Turn on notifications'))}</button>`)}
     ${standalone ? '' : group('ઍપ ઉમેરો', 'Add to Home Screen', S.installEvent
@@ -1038,17 +1039,39 @@ function urlB64ToUint8Array(b64) {
   return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
 }
 
+/** Register this phone for notifications (only once permission has been given). */
+async function ensurePushSubscription() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !S.config.vapidPublicKey) return false;
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(S.config.vapidPublicKey) });
+  await api('/api/push/subscribe', { method: 'POST', body: sub.toJSON() });
+  return true;
+}
+
+const NOTIFY_HELP_ANDROID = ['ફોનના Settings → Apps → Planner → Notifications માં જઈને ચાલુ કરો, પછી ઍપ ફરી ખોલો.',
+  'Open the phone’s Settings → Apps → Planner → Notifications and switch them on, then reopen the app.'];
+const NOTIFY_HELP_IOS = ['iPhone ના Settings → Notifications → Planner માં ચાલુ કરો, પછી ઍપ ફરી ખોલો.',
+  'Open iPhone Settings → Notifications → Planner and switch them on, then reopen the app.'];
+const notifyHelp = () => (/iphone|ipad|ipod/i.test(navigator.userAgent) ? NOTIFY_HELP_IOS : NOTIFY_HELP_ANDROID);
+
 async function turnOnNotifications() {
-  if (!('Notification' in window) || !('serviceWorker' in navigator)) { toast(T('પહેલા ઍપ ઉમેરો.', 'Add the app to your Home Screen first.')); return; }
-  const perm = await Notification.requestPermission();
-  if (perm !== 'granted') { render(); return; }
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) { toast(T('પહેલા ઍપ હોમ સ્ક્રીન પર ઉમેરો.', 'Add the app to your Home Screen first.')); return; }
+  let perm = Notification.permission;
+  if (perm === 'default') perm = await Notification.requestPermission();
+  if (perm !== 'granted') {
+    // The phone blocked or skipped the question: say how to allow it instead of doing nothing.
+    S.notifyHelp = true;
+    location.hash = '#/settings';
+    render();
+    return;
+  }
   try {
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(S.config.vapidPublicKey) });
-    await api('/api/push/subscribe', { method: 'POST', body: sub.toJSON() });
+    await ensurePushSubscription();
+    S.notifyHelp = false;
     toast(T('સૂચનાઓ ચાલુ થઈ', 'Notifications are on'));
   } catch (err) {
-    toast(err.message);
+    toast(T('સૂચનાઓ ચાલુ ન થઈ: ', 'Couldn’t turn notifications on: ') + err.message);
   }
   render();
 }
@@ -1201,6 +1224,7 @@ async function start() {
     await refreshAll();
     render();
     loadHolidays().then(render);
+    if ('Notification' in window && Notification.permission === 'granted') ensurePushSubscription().catch(() => {});
   } catch (err) {
     if (err.status === 401) {
       try { localStorage.removeItem('pp_token'); } catch { /* ignore */ }
