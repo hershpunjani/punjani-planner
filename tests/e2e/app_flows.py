@@ -246,6 +246,13 @@ def run():
         check(f"manifest.webmanifest?k={TOKENS['dad']}" in html, "page should carry the key into the Home Screen manifest")
         ctx.close()
 
+        # Colours: only your own, shown on both phones.
+        api(TOKENS["dad"], "/api/settings", "PUT", {"hersh": "#9C2A3F", "dad": "#2F5D8C"})
+        people = api(TOKENS["hersh"], "/api/me")["people"]
+        check(people["dad"]["colour"] == "#2F5D8C", f"Dad's own colour should show for Hersh: {people['dad']}")
+        check(people["hersh"]["colour"] != "#9C2A3F", "Dad must not be able to change Hersh's colour")
+        api(TOKENS["dad"], "/api/settings", "PUT", {"dad": "#0F7A73"})
+
         # Calendar feed
         feed_url = api(TOKENS["hersh"], "/api/me")["me"]["feedUrl"]
         ics = urllib.request.urlopen(feed_url).read().decode()

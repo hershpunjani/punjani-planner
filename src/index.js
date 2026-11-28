@@ -75,7 +75,12 @@ app.get('/api/me', async (c) => {
       id: me.id, name_en: me.name_en, name_gu: me.name_gu, settings,
       google: !!me.google_refresh, feedUrl: `${origin}/cal/${me.feed_token}.ics`
     },
-    people: Object.fromEntries(Object.values(users).map((u) => [u.id, { name_en: u.name_en, name_gu: u.name_gu }])),
+    // Each person's colour is the one they chose for themselves, shown the same on both phones.
+    people: Object.fromEntries(Object.values(users).map((u) => {
+      let colour = null;
+      try { colour = JSON.parse(u.settings || '{}')[u.id] || null; } catch { colour = null; }
+      return [u.id, { name_en: u.name_en, name_gu: u.name_gu, colour }];
+    })),
     today: londonNow().date
   });
 });
@@ -89,6 +94,7 @@ app.put('/api/settings', async (c) => {
     if (body[k] === undefined) continue;
     if (k === 'lang' && !['gu', 'en', 'both'].includes(body[k])) continue;
     if (k === 'size' && ![0, 1, 2].includes(body[k])) continue;
+    if (['dad', 'hersh'].includes(k) && k !== me.id) continue; // you can only choose your own colour
     if (['paper', 'ink', 'dad', 'hersh'].includes(k) && !/^#[0-9a-fA-F]{6}$/.test(body[k])) continue;
     if (k === 'autoRead' && typeof body[k] !== 'boolean') continue;
     current[k] = body[k];

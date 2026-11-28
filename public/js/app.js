@@ -99,8 +99,8 @@ function applyTheme() {
   const dark = isDark(s.paper);
   root.style.setProperty('--paper', s.paper);
   root.style.setProperty('--ink', s.ink);
-  root.style.setProperty('--dad', s.dad);
-  root.style.setProperty('--hersh', s.hersh);
+  root.style.setProperty('--dad', personColour('dad'));
+  root.style.setProperty('--hersh', personColour('hersh'));
   root.style.setProperty('--card', dark ? '#2A2F34' : '#FFFFFF');
   root.style.setProperty('--line', dark ? '#3A4046' : '#DFE2DC');
   root.style.setProperty('--soft', dark ? '#33393F' : '#ECEEE9');
@@ -111,6 +111,11 @@ function applyTheme() {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = s.paper;
 }
+/** The colour a person chose for themselves (the same on both phones). */
+function personColour(id) {
+  return (S.people[id] && S.people[id].colour) || DEFAULTS[id];
+}
+
 function isDark(hex) {
   const n = parseInt(hex.slice(1), 16);
   const r = (n >> 16) & 255; const g = (n >> 8) & 255; const b = n & 255;
@@ -766,7 +771,7 @@ function screenSettings(params) {
   const m = mode();
   const group = (gu, en, inner) => `<section class="set-group"><h2>${m === 'en' ? esc(en) : esc(gu)}${m === 'both' ? `<span class="sub">${esc(en)}</span>` : ''}</h2>${inner}</section>`;
   const swatches = (key) => `<div class="swatches" role="group">${PALETTES[key].map(([hex, name]) =>
-    `<button type="button" class="swatch" data-act="set" data-key="${key}" data-val="${hex}" aria-pressed="${s[key].toLowerCase() === hex.toLowerCase()}" aria-label="${esc(name)}"><span style="background:${hex}"></span></button>`).join('')}</div>`;
+    `<button type="button" class="swatch" data-act="set" data-key="${key}" data-val="${hex}" aria-pressed="${(key === 'dad' || key === 'hersh' ? personColour(key) : s[key]).toLowerCase() === hex.toLowerCase()}" aria-label="${esc(name)}"><span style="background:${hex}"></span></button>`).join('')}</div>`;
   const choice = (key, val, main, small) => `<button type="button" data-act="set" data-key="${key}" data-val="${val}" aria-pressed="${String(s[key] ?? (key === 'lang' ? mode() : '')) === String(val)}">${esc(main)}${small ? `<span class="small">${esc(small)}</span>` : ''}</button>`;
   const notifyState = !('Notification' in window) ? 'unsupported' : Notification.permission;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -783,8 +788,7 @@ function screenSettings(params) {
     ${group('ભાષા', 'Language', `<div class="choices">${choice('lang', 'gu', 'ગુજરાતી', 'Gujarati')}${choice('lang', 'en', 'English', 'અંગ્રેજી')}${choice('lang', 'both', 'બંને', 'Both')}</div>`)}
     ${group('પૃષ્ઠભૂમિ', 'Background', swatches('paper'))}
     ${group('અક્ષરનો રંગ', 'Text colour', swatches('ink'))}
-    ${group(`${S.people.dad?.name_gu || 'પપ્પા'}નો રંગ`, `${S.people.dad?.name_en || 'Dad'}’s colour`, swatches('dad'))}
-    ${group(`${S.people.hersh?.name_gu || 'હર્ષ'}નો રંગ`, `${S.people.hersh?.name_en || 'Hersh'}’s colour`, swatches('hersh'))}
+    ${group('તમારો રંગ', 'Your colour', swatches(S.me.id))}
     ${group('અક્ષરનું કદ', 'Text size', `<div class="choices">${[0, 1, 2].map((i) => `<button type="button" data-act="set" data-key="size" data-val="${i}" aria-pressed="${s.size === i}" style="font-size:${[1, 1.25, 1.6][i]}rem" aria-label="${esc(T(['નાના', 'મધ્યમ', 'મોટા'][i], ['Small', 'Medium', 'Large'][i]))}">A</button>`).join('')}</div>`)}
     ${group('મોટેથી વાંચો', 'Read aloud', `<div class="set-row"><span id="lab-read">${L('નવો પ્લાન મોટેથી વાંચી સંભળાવો', 'Read each new plan out loud')}</span>
       <button type="button" class="switch" role="switch" aria-checked="${autoRead}" aria-labelledby="lab-read" data-act="toggle-read"></button></div>`)}
@@ -1085,6 +1089,7 @@ async function turnOnNotifications() {
 
 async function saveSetting(key, value) {
   S.settings = { ...S.settings, [key]: value };
+  if (key === S.me.id && S.people[key]) S.people[key] = { ...S.people[key], colour: value };
   // Keep text readable when the background changes between light and dark.
   if (key === 'paper') {
     if (isDark(value)) S.settings.ink = '#F1F2EF';
