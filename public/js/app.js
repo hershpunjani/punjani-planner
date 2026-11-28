@@ -1062,7 +1062,10 @@ const notifyHelp = () => (/iphone|ipad|ipod/i.test(navigator.userAgent) ? NOTIFY
 async function turnOnNotifications() {
   if (!('Notification' in window) || !('serviceWorker' in navigator)) { toast(T('પહેલા ઍપ હોમ સ્ક્રીન પર ઉમેરો.', 'Add the app to your Home Screen first.')); return; }
   let perm = Notification.permission;
-  if (perm === 'default') perm = await Notification.requestPermission();
+  if (perm === 'default') {
+    // Some phones never show the question (and never answer): stop waiting after 5 seconds.
+    perm = await Promise.race([Notification.requestPermission(), new Promise((r) => setTimeout(() => r('no-answer'), 5000))]);
+  }
   if (perm !== 'granted') {
     // The phone blocked or skipped the question: say how to allow it instead of doing nothing.
     S.notifyHelp = true;
